@@ -1,84 +1,63 @@
-# AI Knowledge Assistant (Folio)
+# Sario · AI Knowledge Assistant
 
-I’m a computer science student at Kielce University of Technology. The idea behind this project is pretty simple. If I have a long PDF open and I only remember a few words from a lecture, can I find the part I need and see which page it came from?
+I'm a final-year computer science student at Kielce University of Technology. I built Sario around a small problem I run into with long PDFs. I can usually remember what a paragraph was about, but I have no idea which page it was on.
 
-I called the app Folio. You can upload a PDF, ask a question and open the page behind the answer. I wanted to be able to use it while studying without paying for every search, so it starts in local mode.
+The part I care about most is being able to check the answer. If I ask about a deadline, I want to see the sentence around it too. “30 days after delivery” and “30 days after purchase” are easy to mix up.
 
-![Two questions about the sample PDF, with the second source expanded](docs/demo.png)
+![Two questions about a sample shop policy and the paragraph used for the second answer](docs/demo.png)
 
-## A quick example
+## Try it on Windows
 
-I included a small [PDF](sample.pdf) with two pages so you can try it without uploading anything personal. After creating an account, upload the file and ask **What is the refund deadline?**
+1. Extract the whole release ZIP to a writable folder. Install 64-bit Python 3.12 with the Python launcher.
+2. Double-click `start-windows.cmd`. The first run downloads Python packages. The ZIP includes the built interface. A Git checkout also needs Node.js 24 to build it on the first run.
+3. When the terminal says the server is running, open [Sario](http://127.0.0.1:8000). Create a local account. There is no email verification or password recovery.
+4. Load the sample in English and ask **What is the refund deadline?** Expand the source and open page 2. Check what you need to keep for a return.
+5. Press Ctrl+C in the terminal to stop. Use the same folder next time to keep your library.
 
-You should get “The refund deadline is 30 days after delivery.” Open the source and click **Read page 2**. The next sentence says to keep the receipt. That little detail is why I like having the page next to the answer.
+If port 8000 is taken, open CMD in the extracted folder after setup and run `cd backend`, then `.venv\Scripts\python.exe -m uvicorn website:app --host 127.0.0.1 --port 8090`. Open the same address with port 8090.
 
-Try asking the same question using completely different words. This is where the local search sometimes struggles.
+## What I use it for
 
-## How the search works
+- Drop in PDFs, DOCX files or UTF-8 text. Search the whole library, then open a match to ask about that file.
+- Switch between English, French and Arabic. The Arabic layout reads right to left. Use keywords in the language of the document. Changing the interface doesn't translate the file.
+- Read the extracted text and check the highlighted passage. For Word and text files the numbers refer to sections, since page breaks depend on the layout.
+- Export up to 100 recent turns for a document as JSON, including the passages. The export can contain private text. Check it before sharing.
 
-The first version counted words that the question and a passage had in common. A word that appeared on almost every page could count just as much as a really useful one. I switched to BM25, which gives less weight to common words. The app picks a passage and then looks for a sentence in it to show you.
+[Arabic preview](docs/arabic.png) · [Phone preview](docs/mobile.png)
 
-I also wanted to understand how RAG works, so I added a second mode. If you enable OpenAI **before uploading**, the backend creates embeddings for the passages. When you ask a question with AI turned on, it combines the word search with a vector search in Qdrant. The model gets up to three passages to work with. You can still read them yourself if the answer looks strange.
+## How answers work
 
-One small problem I ran into was splitting a sentence between two passages. I kept an overlap of 150 characters. That helps with search, but I have to remove the overlap again when putting the page back together. There’s a test for that in [test_app.py](backend/test_app.py).
+Local search is the default. It ranks passages by keywords and picks an excerpt. It runs without a model or API key. Short, specific search terms tend to work best.
 
-## Running it on Windows
+To try the optional modes, copy `.env.example` to `.env` in the project root and restart Sario after editing it.
 
-I used Python 3.12 and Node.js 24. If you have both installed, extract the project and double-click **start-windows.cmd**. The first run downloads the dependencies and builds the frontend. Wait for both servers to start, then open [localhost](http://127.0.0.1:3000). Close both terminals when you’re done.
+- **Ollama** — start Ollama and copy a model name from `ollama list` into `OLLAMA_MODEL`. Choose Ollama in the chat. The model receives matching text and recent context. Use a locally installed model and a local endpoint if you need to keep data on your computer.
+- **OpenAI** — set `OPENAI_API_KEY` on the server. Cloud indexing sends the extracted chunks to OpenAI. Asking in cloud mode can send questions, relevant passages and recent conversation, even for files initially uploaded locally. Usage can cost money. Never commit your key.
+- **Scans** — install Tesseract and the language packs you need. Set `TESSERACT_CMD` if it isn't detected. For example, use `OCR_LANG=ara+fra+eng` with all three installed. Restart and enable OCR before uploading. It only checks pages without extractable text, up to 10 per file.
 
-If you prefer running the commands yourself, open two PowerShell windows in the project folder.
+## Running the source
 
-In the first window start the FastAPI backend.
-
-```powershell
-cd backend
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-In the second window start the Next.js frontend.
-
-```powershell
-cd frontend
-npm.cmd ci
-npm.cmd run build
-npm.cmd start -- -H 127.0.0.1
-```
-
-Once everything is installed, you only need the last command in each folder. Build the frontend again if you change the UI.
-
-## If you use Docker
-
-Run `docker compose up --build` from the project folder and open the same address. Use `docker compose down` to stop it.
-
-The Docker setup uses PostgreSQL. The manual setup uses SQLite. They keep separate accounts and documents, so if you switch between them you’ll see a different library.
-
-## Trying the AI part
-
-You can skip this section if you only want local search.
-
-Set the environment variable `OPENAI_API_KEY` for the backend before starting it. For Docker you can copy `.env.example` to `.env` and fill in the key there. Keep it out of Git. The default chat model is `gpt-4o-mini`.
-
-Turn on **Use OpenAI** in the sidebar. Uploading with this option on sends extracted text to OpenAI. Asking a question with it on sends the question, selected passages and up to two recent AI exchanges. API calls can cost money. A PDF uploaded in local mode only has keyword search until you upload it again with AI enabled.
-
-## What I tested
-
-From the project folder, with the backend environment active, run the following commands.
+Use Python 3.12 in a virtual environment and Node.js 24. From the project root, run these in the first terminal.
 
 ```sh
-python -m pip install pytest
-python -m pytest -q
+python -m pip install -r backend/requirements.txt
+python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-The tests cover things like opening another account’s PDF, deleting a chat, reading a page and searching in Arabic. The AI tests use sample responses so they work without a key. The [browser test](tests/browser.py) goes through the app at desktop and phone sizes.
+In a second terminal run the following and open [the development UI](http://127.0.0.1:3000).
 
-## Things I still want to improve
+```sh
+cd frontend
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
 
-- Scanned notes are a problem. The PDF needs selectable text for now.
-- The reader shows extracted text. Tables and formulas can lose their layout.
-- I’d like to compare search results on real lecture notes in Arabic, French and English. A short sample PDF only tells me so much.
+For PostgreSQL and the included OCR packs, try `docker compose up --build` and open port 3000. The Compose credentials are for local development. On Linux or macOS with the release ZIP, you can skip Node and run `python -m uvicorn website:app --app-dir backend --host 127.0.0.1` after installing the Python packages.
 
-More details are in the [architecture notes](docs/architecture.md) and [API notes](docs/api-documentation.md).
+## Things to keep in mind
 
-[MIT License](LICENSE)
+This is a local study tool. Keep it on your own machine and use trusted files. The database holds extracted text and conversation history without app-level encryption. SQLite creates `db.sqlite3` in the server's working directory, which is `backend` for the Windows launcher. Back it up with the server stopped. Deleting a document doesn't remove downloaded exports.
+
+The file limits are 10 MiB, 100 pages or sections, 240,000 characters and 300 chunks. Complex tables can lose their layout, scans can misread numbers and generated answers can be wrong. Check the original before relying on an answer.
+
+[Tests and setup](backend/README.md) · [API](docs/api-documentation.md) · [Design](docs/architecture.md) · [Ideas for later](docs/roadmap.md) · [MIT license](LICENSE)

@@ -193,7 +193,7 @@ def test_overlap(client, monkeypatch):
         is_encrypted = False
         pages = [Page()]
 
-    monkeypatch.setattr(main, "PdfReader", lambda stream: PDF())
+    monkeypatch.setattr(main.ingest, "PdfReader", lambda stream: PDF())
     doc = upload(client, h)
     result = client.get(f"/documents/{doc}/pages/1", headers=h)
     assert result.json()["text"] == text
@@ -205,3 +205,85 @@ def test_expired_session(client, monkeypatch):
 
     monkeypatch.setattr(main, "time", SimpleNamespace(time=lambda: 2**31))
     assert client.get("/documents", headers=h).status_code == 401
+
+
+def test_library_is_private(client):
+    owner = signup(client)
+    other = signup(client, "other@example.com")
+    res = client.post(
+        "/documents/upload",
+        headers=owner,
+        files={"file": ("notes.txt", "تاريخ التسليم يوم الثلاثاء".encode())},
+    )
+    assert res.status_code == 200
+
+    def find(h):
+        return client.post(
+            "/library/search", headers=h, json={"question": "التسليم"}
+        ).json()
+
+    assert find(owner)[0]["id"] == res.json()["id"]
+    assert find(other) == []
+    for file in [("bad.txt", b"\xff"), ("bad.docx", b"fake"), ("bad.exe", b"test")]:
+        assert (
+            client.post(
+                "/documents/upload", headers=owner, files={"file": file}
+            ).status_code
+            == 422
+        )
+
+
+def test_word_table(client):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    buf = BytesIO()
+    with ZipFile(buf, "w") as f:
+        f.writestr(
+            "word/document.xml",
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Delivery is free.</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>',
+        )
+    h = signup(client)
+    res = client.post(
+        "/documents/upload", headers=h, files={"file": ("terms.docx", buf.getvalue())}
+    )
+    assert res.status_code == 200
+    assert (
+        "Delivery is free"
+        in client.post("/library/search", headers=h, json={"question": "delivery"}).text
+    )
+
+
+@pytest.mark.skipif(not main.ingest.executable(), reason="Tesseract not installed")
+def test_scanned_page(client):
+    h = signup(client)
+    raw = (Path(__file__).resolve().parents[1] / "tests/scan.pdf").read_bytes()
+    for flag, code in [("false", 422), ("true", 200)]:
+        res = client.post(
+            "/documents/upload?ocr=" + flag,
+            headers=h,
+            files={"file": ("scan.pdf", raw)},
+        )
+        assert res.status_code == code, res.text
+
+
+def test_ollama_chat(client, monkeypatch):
+    h = signup(client)
+    doc = upload(client, h)
+    monkeypatch.setattr(main, "ollama_model", "example")
+
+    def reply(url, **kwargs):
+        assert url.endswith("/api/chat") and kwargs["json"]["model"] == "example"
+        return main.httpx.Response(
+            200,
+            request=main.httpx.Request("POST", url),
+            json={"message": {"content": "30 days after delivery."}},
+        )
+
+    monkeypatch.setattr(main.httpx, "post", reply)
+    result = client.post(
+        "/chat",
+        headers=h,
+        json=dict(document_id=doc, question="refund deadline", mode="ollama"),
+    )
+    assert result.json()["generated"] and result.json()["sources"]

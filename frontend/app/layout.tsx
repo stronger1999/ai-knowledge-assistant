@@ -1,5 +1,5 @@
 import "./style.css";
-export const metadata = { title: "Folio · AI Knowledge Assistant" };
+export const metadata = { title: "Sario · AI Knowledge Assistant" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
