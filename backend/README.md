@@ -1,23 +1,7 @@
-# Backend
+# FastAPI backend
 
-FastAPI backend for AI Knowledge Assistant.
+See [setup](../README.md) and [API notes](../docs/api-documentation.md).
 
-## Responsibilities
+Run tests from the project root using `python -m pytest -q`. The default tests use temporary SQLite files. Set TEST_DB to a dedicated postgresql+psycopg connection URL to run against PostgreSQL. Tests create and drop a unique schema per case.
 
-- User authentication
-- Chat API
-- PDF upload
-- Text extraction
-- Embeddings generation
-- Vector search
-- RAG answer generation
-- Database operations
-
-## Tech Stack
-
-- Python
-- FastAPI
-- PostgreSQL
-- SQLAlchemy
-- JWT Authentication
-- Qdrant
+For browser tests use a fresh development database. Start both servers, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium` and then `python tests/browser.py` from the root. The test creates throwaway accounts and deletes its sample documents.
