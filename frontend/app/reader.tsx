@@ -1,17 +1,30 @@
 import { useEffect, useRef } from "react";
-export type Page = { page: number; text: string; highlight?: string };
+import { strings } from "./i18n";
+export type Page = {
+  page: number;
+  text: string;
+  highlight?: string;
+  name: string;
+  pages: number;
+  id: string;
+};
+export function locator(name: string, t: typeof strings.en) {
+  return name.toLowerCase().endsWith(".pdf") ? t.page : t.section;
+}
 export function Reader({
   current,
-  count,
   go,
   close,
   busy,
+  t,
+  error,
 }: {
   current: Page;
-  count: number;
   go: (n: number) => void;
   close: () => void;
   busy: boolean;
+  t: typeof strings.en;
+  error: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const text = useRef<HTMLDivElement>(null);
@@ -26,18 +39,19 @@ export function Reader({
     ? current.text.indexOf(current.highlight)
     : -1;
   return (
-    <dialog ref={dialog} onCancel={close} aria-label="Page reader">
+    <dialog ref={dialog} onCancel={close} aria-label={t.reader}>
       <header>
-        <strong>
-          Page {current.page} of {count}
-        </strong>
-        <button className="plain" onClick={close}>
-          Close ×
+        <div>
+          <small>{t.notext}</small>
+          <h3 dir="auto">{current.name}</h3>
+        </div>
+        <button className="ghost" onClick={close}>
+          {t.close} ×
         </button>
       </header>
-      <div ref={text} dir="auto">
+      <div className="paper" ref={text} dir="auto">
         {index < 0 ? (
-          current.text || "No text on this page."
+          current.text || t.empty
         ) : (
           <>
             {current.text.slice(0, index)}
@@ -46,19 +60,22 @@ export function Reader({
           </>
         )}
       </div>
+      {error && <p role="alert">{error}</p>}
       <footer>
         <button
           disabled={busy || current.page <= 1}
           onClick={() => go(current.page - 1)}
         >
-          ← Previous
+          {t.prev}
         </button>
-        <small>Extracted text</small>
+        <strong>
+          {locator(current.name, t)} {current.page} / {current.pages}
+        </strong>
         <button
-          disabled={busy || current.page >= count}
+          disabled={busy || current.page >= current.pages}
           onClick={() => go(current.page + 1)}
         >
-          Next →
+          {t.next}
         </button>
       </footer>
     </dialog>

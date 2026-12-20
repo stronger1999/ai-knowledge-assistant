@@ -1,22 +1,27 @@
-# API notes
+# Sario API
 
-Use the paths below on port 8000 or prefix them with /api on port 3000. The backend also has [interactive docs](http://127.0.0.1:8000/docs).
+Open /api/docs on the combined server or /docs on the direct FastAPI server for request schemas. Prefix these paths with /api when going through the UI server.
 
-Register or sign in with JSON fields email and password (8–128 characters). Send the returned token as `Authorization: Bearer TOKEN` on all other requests.
+| Method and path | Use |
+| --- | --- |
+| GET /health | Check the process |
+| POST /auth/register or /auth/login | Send JSON with email and password. Save the returned token |
+| POST /auth/logout | End the current session |
+| POST /documents/upload | Multipart field file. Optional query flags ocr=true and use_ai=true for OCR and cloud indexing |
+| GET /documents | List files and available modes |
+| GET /documents/{id}/pages/{page} | Read extracted text, numbered from 1 |
+| POST /library/search | Send JSON with question, up to 500 characters |
+| POST /chat | Send the payload below with a real document ID |
+| GET /chat/history?document_id=ID | Last 100 entries |
+| DELETE /chat/history?document_id=ID | Clear the thread |
+| DELETE /documents/{id} | Remove the file and its chat |
 
-| Method | Path | Input or result |
-| --- | --- | --- |
-| POST | /auth/register | Creates an account and returns a token |
-| POST | /auth/login | Returns a new token |
-| POST | /auth/logout | Revokes the current token |
-| GET | /documents | Account email, AI availability and owned PDFs |
-| POST | /documents/upload | Multipart field file. Optional query parameter use_ai=true embeds the document |
-| GET | /documents/{id}/pages/{page} | Page number starting at 1 and reconstructed text |
-| DELETE | /documents/{id} | Removes the document and its chat |
-| POST | /chat | JSON fields document_id, question and optional use_ai |
-| GET | /chat/history?document_id=ID | Last 100 entries in chronological order |
-| DELETE | /chat/history?document_id=ID | Clears all entries for this document |
+Send Authorization with value Bearer followed by a space and your token for protected calls. Sessions expire after 24 hours.
 
-Both AI options default to false. A chat response contains question, answer, generated and sources. Each source contains page and text. A local search with no match returns an empty sources list.
+```json
+{"document_id":"ID","question":"What is the refund deadline?","mode":"local"}
+```
 
-Invalid sessions return 401. Missing or inaccessible documents return 404 on page, delete and chat requests. History queries for inaccessible IDs return an empty list. A bad PDF returns 422. Oversize uploads return 413. Upstream AI errors return 502.
+Use local, ollama or openai. A 401 means you need to sign in again. A 413 means the file exceeds the upload limit. For 422 check the detail field.
+
+The browser exports sario-evidence-v1 with document, locator and entries. Each entry contains question, answer, mode, generated and sources. A source has page and text. Interpret page using the file's locator. Exports are editable and contain only selected excerpts.

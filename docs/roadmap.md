@@ -1,7 +1,5 @@
-# Next steps
+# What I'd try next
 
-- Evaluate retrieval and citation accuracy on a small multilingual benchmark using live model calls.
-- Add optional OCR for scanned pages and preserve table layout.
-- Add streaming upload limits at the gateway, resource isolation for PDF parsing, account rate limits and production secrets before any public deployment.
-- Add database migrations and backups. Test the complete Compose stack on a clean machine.
-- Measure indexing time before moving larger jobs to a background worker.
+- Compare retrieval against a small set of manually labelled French and Arabic questions.
+- Show a PDF page beside the extracted text to catch OCR mistakes.
+- Measure search time on a much bigger library before changing the indexing strategy.

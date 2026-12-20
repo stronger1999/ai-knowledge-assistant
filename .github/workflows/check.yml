@@ -1,0 +1,40 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: localtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: pip install -r backend/requirements.txt pytest playwright
+      - run: python -m pytest -q
+      - run: python -m pytest -q
+        env:
+          TEST_DB: postgresql+psycopg://postgres:localtest@127.0.0.1:5432/postgres
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: cd frontend && npm ci && npm run build
+      - run: python -m playwright install --with-deps chromium
+      - name: Browser flows
+        run: |
+          python -m uvicorn main:app --app-dir backend &
+          frontend/node_modules/.bin/next start frontend -H 127.0.0.1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/openapi.json -o /dev/null
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000 -o /dev/null
+          python tests/browser.py
